@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forest of Freedom — A Mau Mau Historical Film</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050806;color:#f5ead5;font-family:Georgia,serif}
+#film{position:relative;width:100vw;height:100vh;background:#08110b}
+canvas{display:block;width:100%;height:100%}
+#cinemaShade{pointer-events:none;position:absolute;inset:0;background:linear-gradient(180deg,#0008 0%,transparent 25%,transparent 55%,#000b 100%)}
+#top{position:absolute;top:14px;left:18px;right:18px;display:flex;align-items:center;gap:10px;font:12px Arial;color:#e4d4b4;letter-spacing:.08em}
+#progress{height:3px;background:#ffffff44;flex:1}#progress span{display:block;height:100%;width:0;background:#d8b56e}
+#hud{position:absolute;left:5%;right:5%;bottom:7%;max-width:1200px;margin:auto;text-shadow:0 2px 12px #000}
+#chapter{font:700 12px Arial;letter-spacing:.22em;text-transform:uppercase;color:#e5bd6d;margin-bottom:12px}
+#dialogue{font-size:clamp(20px,3vw,38px);line-height:1.25;max-width:1050px}
+#speaker{font:14px Arial;color:#d5c6a6;margin-top:12px}
+#translation{font:13px Arial;color:#bfb69f;margin-top:6px}
+#controls{position:absolute;left:18px;bottom:18px;display:flex;gap:8px}
+button{border:1px solid #bca16a;background:#111b14dd;color:#f3e5c7;padding:11px 15px;border-radius:4px;font:13px Arial;cursor:pointer}button:hover{background:#2a3829}
+#startCard{position:absolute;inset:0;background:radial-gradient(ellipse,#1a2b1eaa,#020503ee);display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+#startCard h1{font-size:clamp(35px,7vw,80px);letter-spacing:.04em;color:#e5c786;margin:0 0 14px}
+#startCard p{font:clamp(14px,2vw,20px)/1.6 Arial;max-width:720px;color:#e6ddc8}
+#startCard button{margin-top:20px;padding:15px 25px;font-size:16px}
+#warning{position:absolute;top:56px;left:18px;max-width:410px;background:#0008;padding:8px 10px;font:11px/1.4 Arial;color:#d5c7a7}
+@media(max-width:600px){#hud{bottom:12%;}#dialogue{font-size:20px}#warning{max-width:250px}}
+</style>
+</head>
+<body><div id="film">
+<div id="top"><span>FOREST OF FREEDOM</span><span id="clock">00:00 / 04:00</span><div id="progress"><span></span></div></div>
+<div id="cinemaShade"></div>
+<div id="hud"><div id="chapter">A historical dramatization</div><div id="dialogue">Kenya's forest remembers.</div><div id="speaker"></div><div id="translation"></div></div>
+<div id="controls"><button id="pause">Ⅱ Pause</button><button id="narration">🔊 Voices on</button><button id="restart">↺ Restart film</button></div>
+<div id="warning">Three.js 3D film scene • Requires internet to load the 3D engine. Browser speech voices vary by device. Historical dramatization, not archival footage.</div>
+<div id="startCard"><div><h1>FOREST OF FREEDOM</h1><p>A four-minute cinematic story of the Mau Mau uprising, forest resistance, colonial conflict and Kenya’s road to independence.<br>English narration with Kiswahili and selected Kikuyu phrases.</p><button id="begin">▶ PLAY FILM</button></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const stage=document.getElementById('film');
+if(!window.THREE){document.getElementById('dialogue').textContent='Unable to load 3D engine. Check your internet connection and reload.';return;}
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1a2927);scene.fog=new THREE.FogExp2(0x1b2920,.025);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,250);camera.position.set(0,5,15);
+const clock=new THREE.Clock();
+scene.add(new THREE.HemisphereLight(0xcbd8d2,0x26301b,2.0));
+const sun=new THREE.DirectionalLight(0xffd6a0,3.2);sun.position.set(-8,14,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground= new THREE.Mesh(new THREE.PlaneGeometry(220,220),mat(0x1a2818));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;ground.receiveShadow=true;scene.add(ground);
+const materials={bark:mat(0x3b2a1b),leaf:mat(0x102b19),leaf2:mat(0x1a3c22),skin1:mat(0x58331f),skin2:mat(0x74462d),skin3:mat(0x402518),cloth:mat(0x443b29),cloth2:mat(0x2d3428),khaki:mat(0x77704e),red:mat(0x6c2520),steel:mat(0x9a9b88,.35),wood:mat(0x8b673a),gold:mat(0xd8b56e),white:mat(0xe0ded0)};
+function tree(x,z,s=1){let g=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.35*s,3*s,7),materials.bark);trunk.position.y=1.5*s;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){let cone=new THREE.Mesh(new THREE.ConeGeometry((2.1-i*.35)*s,3.5*s,7),i%2?materials.leaf:materials.leaf2);cone.position.y=(3+i*1.25)*s;cone.castShadow=true;g.add(cone)}g.position.set(x,0,z);scene.add(g);return g}
+for(let i=0;i<48;i++){let x=(Math.random()-.5)*45,z=(Math.random()-.5)*48;if(Math.abs(x)<4&&z>2)continue;tree(x,z,.65+Math.random()*1.25)}
+// Mount Kenya distant layered silhouette and snowy peak
+function mountain(x,z,w,h,color){let m=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),mat(color));m.position.set(x,h/2-1,z);m.rotation.y=.4;m.receiveShadow=true;scene.add(m)}
+mountain(-10,-35,16,24,0x273b36);mountain(3,-39,18,31,0x34433c);mountain(12,-36,14,22,0x263a31);
+const snow=new THREE.Mesh(new THREE.ConeGeometry(5,7,5),mat(0xc9d0c4));snow.position.set(3,27,-39);scene.add(snow);
+const fire=new THREE.PointLight(0xff7c25,3,12);fire.position.set(0,1,1);scene.add(fire);
+const flame=new THREE.Mesh(new THREE.ConeGeometry(.45,1.4,6),new THREE.MeshBasicMaterial({color:0xff7622}));flame.position.set(0,.6,1);scene.add(flame);
+const firewood=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,1.3,6),materials.bark);firewood.rotation.z=Math.PI/2;firewood.position.set(0,.12,1);scene.add(firewood);
+function human(name,skin,clothes,kind='fighter'){
+ let g=new THREE.Group();g.userData.name=name;g.userData.kind=kind;
+ let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.95,4,8),clothes);torso.position.y=1.75;torso.castShadow=true;g.add(torso);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.33,16,12),skin);head.position.y=2.65;head.scale.set(.9,1.1,.92);head.castShadow=true;g.add(head);
+ let nose=new THREE.Mesh(new THREE.ConeGeometry(.09,.22,6),skin);nose.position.set(0,2.61,.31);nose.rotation.x=Math.PI/2;g.add(nose);
+ let hair=new THREE.Mesh(new THREE.SphereGeometry(.34,12,8),mat(0x17140f));hair.scale.set(1,.45,1);hair.position.y=2.88;g.add(hair);
+ let legs=[],arms=[];
+ for(let side of [-1,1]){let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.78,4,7),mat(0x25271d));leg.position.set(side*.22,.55,0);g.add(leg);legs.push(leg);
+ let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.7,4,7),skin);arm.position.set(side*.58,1.82,0);arm.rotation.z=side*.22;g.add(arm);arms.push(arm)}
+ g.userData.legs=legs;g.userData.arms=arms;g.userData.head=head;
+ if(kind==='fighter'){let spear=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,2.5,6),materials.wood);spear.position.set(.7,2.1,.15);spear.rotation.z=-.25;g.add(spear);let tip=new THREE.Mesh(new THREE.ConeGeometry(.09,.25,5),materials.steel);tip.position.set(.95,3.28,.15);tip.rotation.z=-.25;g.add(tip);g.userData.spear=spear;}
+ if(kind==='colonial'){let hat=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.13,12),materials.khaki);hat.position.y=3.05;g.add(hat);let brim=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.06,12),materials.khaki);brim.position.y=3;g.add(brim);}
+ scene.add(g);return g;
+}
+const fighters=[human('Kimathi',materials.skin2,materials.cloth2),human('Forest fighter',materials.skin1,materials.cloth),human('Messenger',materials.skin2,materials.cloth),human('General',materials.skin3,materials.cloth2),human('Elder',materials.skin2,materials.cloth),human('Warrior',materials.skin1,materials.cloth)];
+fighters.forEach((p,i)=>p.position.set((i-2.5)*1.45,0,Math.random()*1.2));
+const brits=[human('British officer',materials.skin2,materials.khaki,'colonial'),human('Colonial soldier',materials.skin1,materials.khaki,'colonial'),human('Soldier',materials.skin2,materials.khaki,'colonial')];brits.forEach((p,i)=>p.position.set(7+i*1.5,0,-3));
+const village=new THREE.Group();scene.add(village);
+for(let i=0;i<5;i++){let hut=new THREE.Group();let walls=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.6,1.8,7),mat(0x6a4d2d));walls.position.y=.9;hut.add(walls);let roof=new THREE.Mesh(new THREE.ConeGeometry(1.8,1.2,7),mat(0x54402a));roof.position.y=2.1;hut.add(roof);hut.position.set(-9+i*4,0,-5-Math.random()*3);village.add(hut)}
+const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.06,6,6),materials.white);flagPole.position.set(0,3,-8);scene.add(flagPole);
+const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.2),new THREE.MeshBasicMaterial({color:0x243b29,side:THREE.DoubleSide}));flag.position.set(1.2,5.1,-8);scene.add(flag);
+const chapters=[
+{t:0,d:24,scene:'Dawn • Colonial Kenya',title:'THE LAND AND THE STRUGGLE',line:'Narrator: “In Kenya, beneath Mount Kenya, a struggle grew from stolen land, unequal laws and the demand to live free.”',speaker:'NARRATOR',cam:[0,5,17],look:[0,1,-8],mode:'land'},
+{t:24,d:29,scene:'Village • A divided and threatened society',title:'A PEOPLE UNDER PRESSURE',line:'Elder: “Our land, our homes… how long shall we live under another man’s rule?”\\nYoung messenger: “Tũrĩ hamwe, mũthamaki. We stand together.”',speaker:'ELDER / MESSENGER',translation:'Kikuyu phrase: “We are together, leader.” Dramatic dialogue, not a documented verbatim exchange.',cam:[-7,3,12],look:[-4,1,-5],mode:'village'},
+{t:53,d:33,scene:'Forest clearing • Oath and commitment',title:'THE OATH • A PROMISE OF RESISTANCE',line:'Fighter: “I swear to stand with my people, to keep faith, and to seek freedom.”\\nElder: “Ũhoro wa wiathi — freedom and self-rule. Let your word be strong.”',speaker:'FIGHTER / ELDER',translation:'The wording is an adapted dramatic pledge, not a secret Mau Mau oath transcript. Oath ceremonies were varied and historically sensitive.',cam:[0,3.3,10],look:[0,1.4,0],mode:'oath'},
+{t:86,d:32,scene:'Forest camp • Planning in the shadows',title:'MESSENGERS • TRUST • SURVIVAL',line:'Kimathi: “No careless talk. The forest is our shelter, but every path has danger.”\\nMessenger: “Nĩngũgũcokerera na ũhoro. I will return with news.”',speaker:'KIMATHI / MESSENGER',translation:'Kikuyu: “I will come back to you with news.” Dialogue is dramatized; exact historic secret codes are not claimed.',cam:[-1,4,11],look:[0,1.5,0],mode:'camp'},
+{t:118,d:38,scene:'Forest conflict • Colonial patrol',title:'ARROWS • SPEARS • A FIERCE RESISTANCE',line:'Fighter: “Hold the line! Protect the people!”\\nNarrator: “Arrows, spears, homemade weapons and some firearms were used. British forces had overwhelming military power; the conflict brought brutal violence and suffering.”',speaker:'FIGHTER / NARRATOR',cam:[3,4,15],look:[2,1,0],mode:'battle'},
+{t:156,d:34,scene:'Aberdare forest • Leadership and endurance',title:'KIMATHI AND THE FOREST COMMANDERS',line:'General: “We are scattered, but the cause is not lost.”\\nKimathi: “Remember why we came here. Freedom belongs to the people.”',speaker:'GENERAL / KIMATHI',translation:'Historical figures included Dedan Kimathi, General China (Warũhiũ Itote), Stanley Mathenge and Field Marshal Muthoni wa Kirima. Dialogue is fictionalized.',cam:[-3,4,13],look:[-1,1,0],mode:'leaders'},
+{t:190,d:35,scene:'The road to independence',title:'NOT ONE BATTLE • A LONG STRUGGLE',line:'Narrator: “The Mau Mau were not victorious over Britain in one decisive battlefield win. The insurgency was suppressed militarily, but resistance, political organizing, sacrifice and negotiation reshaped Kenya’s future.”',speaker:'NARRATOR',cam:[0,5,19],look:[0,1,-4],mode:'aftermath'},
+{t:225,d:15,scene:'12 December 1963 • Independence',title:'KENYA RAISES ITS OWN FLAG',line:'Crowd: “Uhuru! Uhuru!”\\nNarrator: “On 12 December 1963, Kenya became independent. The forest struggle was one part of a much wider, costly road to freedom.”',speaker:'CROWD / NARRATOR',translation:'Original celebratory chant for this film—not a historical recording of a Mau Mau song.',cam:[0,4,15],look:[0,2,-8],mode:'final'}
+];
+function speak(txt){if(!voice||!('speechSynthesis'in window))return;speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(txt.replace(/\\n/g,' '));u.lang='en-GB';u.rate=.88;u.pitch=.92;speechSynthesis.speak(u)}
+let elapsed=0,playing=false,voice=true,last=-1,filmStarted=false;
+function setMode(m,t){fighters.forEach((p,i)=>{p.visible=true;p.position.x=(i-2.5)*1.35;p.position.z=(m==='battle'?-.5+(i%2)*2:Math.sin(i)*1.3);p.rotation.y=m==='battle'?(i%2?-.7:.7):Math.sin(i)*.12;p.userData.arms.forEach((a,j)=>{a.rotation.z=(m==='battle'?(j?-.9:.8):m==='oath'?.2:Math.sin(t*1.2+i)*.12)});p.userData.legs.forEach((l,j)=>l.rotation.x=m==='battle'?Math.sin(t*4+i)*.55:Math.sin(t*1.3+i)*.12;);});
+ brits.forEach((p,i)=>{p.visible=m==='battle'||m==='aftermath';p.position.x=7+i*1.6+(m==='battle'?Math.sin(t*2+i)*.7:0);p.position.z=-2+i*.8;p.rotation.y=m==='battle'?-1:0;});
+ village.visible=m==='village';fire.visible=fire.parent.visible=m==='oath'||m==='camp';flag.visible=m==='final';flagPole.visible=m==='final';
+ if(m==='final'){fighters.forEach((p,i)=>p.position.set((i-2.5)*1.5,0,2));brits.forEach(p=>p.visible=false);}
+}
+function filmTick(){let c=chapters.findIndex(a=>elapsed>=a.t&&elapsed<a.t+a.d);if(c<0)c=chapters.length-1;let a=chapters[c];if(c!==last){last=c;document.getElementById('chapter').textContent=a.scene;document.getElementById('dialogue').innerHTML=a.line.replace(/\\n/g,'<br>');document.getElementById('speaker').textContent=a.speaker;document.getElementById('translation').textContent=a.translation||'';if(filmStarted)speak(a.line);setMode(a.mode,elapsed);}
+ let local=(elapsed-a.t)/a.d;camera.position.set(a.cam[0]+Math.sin(local*Math.PI*2)*.7,a.cam[1]+Math.sin(local*Math.PI)*.45,a.cam[2]);camera.lookAt(a.look[0],a.look[1],a.look[2]);document.getElementById('clock').textContent=fmt(elapsed)+' / 04:00';document.querySelector('#progress span').style.width=(elapsed/240*100)+'%';}
+function fmt(s){s=Math.floor(Math.max(0,s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+document.getElementById('begin').onclick=()=>{document.getElementById('startCard').style.display='none';filmStarted=true;playing=true;elapsed=0;last=-1;speak(chapters[0].line);document.getElementById('pause').textContent='Ⅱ Pause';};
+document.getElementById('pause').onclick=()=>{playing=!playing;document.getElementById('pause').textContent=playing?'Ⅱ Pause':'▶ Continue';if(!playing&&'speechSynthesis'in window)speechSynthesis.pause();else if(playing&&'speechSynthesis'in window)speechSynthesis.resume();};
+document.getElementById('narration').onclick=()=>{voice=!voice;document.getElementById('narration').textContent=voice?'🔊 Voices on':'🔇 Voices off';if(!voice&&'speechSynthesis'in window)speechSynthesis.cancel();};
+document.getElementById('restart').onclick=()=>{elapsed=0;last=-1;playing=false;filmStarted=false;document.getElementById('startCard').style.display='flex';document.getElementById('pause').textContent='Ⅱ Pause';if('speechSynthesis'in window)speechSynthesis.cancel();};
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);if(playing){elapsed+=dt;if(elapsed>=240){elapsed=240;playing=false;document.getElementById('pause').textContent='▶ Continue';}}if(filmStarted)filmTick();fire.intensity=2.5+Math.random()*1.2;flame.scale.y=.8+Math.random()*.5;fighters.forEach((p,i)=>{p.position.y=Math.sin(clock.elapsedTime*1.4+i)*.025;if(p.userData.spear)p.userData.spear.rotation.z=-.25+Math.sin(clock.elapsedTime*1.7+i)*.06});renderer.render(scene,camera);}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script></body></html>
